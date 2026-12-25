@@ -1,0 +1,27 @@
+{
+  "name": "irene-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "types": "cf workers types",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-00000000d1db --local",
+    "db:seed:local": "cf d1 raw 00000000-0000-4000-8000-00000000d1db --local --sql=\"$(cat scripts/seed.sql)\"",
+    "deploy": "cf deploy"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "astro": "^7.5.3",
+    "jose": "^6.3.1",
+    "stripe": "^23.4.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "cf": "^1.4.0",
+    "typescript": "^6.0.3"
+  }
+}

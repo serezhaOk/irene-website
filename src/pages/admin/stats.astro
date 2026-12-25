@@ -1,0 +1,50 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { db } from "../../lib/env";
+
+const days = 30;
+const since = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+const { results: totals } = await db()
+  .prepare("SELECT type, COUNT(*) AS n FROM events WHERE day >= ? GROUP BY type")
+  .bind(since)
+  .all<{ type: string; n: number }>();
+const { results: byDay } = await db()
+  .prepare("SELECT day, COUNT(*) AS n FROM events WHERE day >= ? AND type = 'pageview' GROUP BY day ORDER BY day DESC")
+  .bind(since)
+  .all<{ day: string; n: number }>();
+const { results: topItems } = await db()
+  .prepare(
+    `SELECT e.sku, i.title, i.id,
+       SUM(e.type = 'item_view') AS views, SUM(e.type = 'cart_add') AS adds
+     FROM events e LEFT JOIN items i ON i.sku = e.sku
+     WHERE e.day >= ? AND e.sku IS NOT NULL
+     GROUP BY e.sku ORDER BY views DESC LIMIT 30`,
+  )
+  .bind(since)
+  .all<{ sku: string; title: string | null; id: number | null; views: number; adds: number }>();
+const total = (type: string) => totals.find((t) => t.type === type)?.n ?? 0;
+---
+<Admin title="Аналитика за 30 дней">
+  <p class="muted">Без cookies и без данных о посетителях: считаются только события.</p>
+  <table class="admin-table" style="max-width:480px">
+    <tbody>
+      <tr><td>Просмотры страниц</td><td>{total("pageview")}</td></tr>
+      <tr><td>Просмотры вещей</td><td>{total("item_view")}</td></tr>
+      <tr><td>Добавления в корзину</td><td>{total("cart_add")}</td></tr>
+      <tr><td>Переходы к оплате</td><td>{total("checkout_start")}</td></tr>
+    </tbody>
+  </table>
+  <h2>Вещи</h2>
+  <table class="admin-table">
+    <thead><tr><th>Вещь</th><th>Просмотры</th><th>В корзину</th></tr></thead>
+    <tbody>
+      {topItems.map((r) => (
+        <tr><td>{r.id ? <a href={`/admin/items/${r.id}`}>{r.sku} {r.title}</a> : r.sku}</td><td>{r.views}</td><td>{r.adds}</td></tr>
+      ))}
+    </tbody>
+  </table>
+  <h2>По дням</h2>
+  <table class="admin-table" style="max-width:480px">
+    <tbody>{byDay.map((d) => <tr><td>{d.day}</td><td>{d.n}</td></tr>)}</tbody>
+  </table>
+</Admin>

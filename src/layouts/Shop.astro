@@ -1,0 +1,68 @@
+---
+import "../styles/global.css";
+import { getSettings } from "../lib/settings";
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  /** Extra analytics fields, e.g. the SKU on an item page. */
+  track?: { type: "item_view"; sku: string };
+}
+const { title, description = "One-of-a-kind pieces from our collection.", image, track } = Astro.props;
+const settings = await getSettings();
+const fullTitle = title ? `${title} · IRENE` : "IRENE";
+const path = Astro.url.pathname;
+const nav = [
+  ["/", "Shop"],
+  ["/sold", "Sold"],
+  ["/about", "About"],
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {image && <meta property="og:image" content={new URL(image, Astro.url).href} />}
+    <link rel="canonical" href={new URL(path, Astro.url).href} />
+    <slot name="head" />
+  </head>
+  <body data-track={track ? JSON.stringify(track) : undefined}>
+    {settings.shop_paused && (
+      <div class="notice">The shop is taking a short break. You can browse, and orders will open again soon.</div>
+    )}
+    <header class="site-header">
+      <div class="wrap">
+        <a class="logo" href="/">Irene</a>
+        <nav class="nav">
+          {nav.map(([href, label]) => (
+            <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>
+          ))}
+          <a href="/cart" aria-current={path === "/cart" ? "page" : undefined}>Bag (<span data-bag-count>0</span>)</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <a href="/shipping">Shipping &amp; Returns</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+      </div>
+    </footer>
+    <script>
+      import { bagCount, track } from "../lib/client";
+      for (const el of document.querySelectorAll("[data-bag-count]")) el.textContent = String(bagCount());
+      track({ type: "pageview" });
+      const extra = document.body.dataset.track;
+      if (extra) track(JSON.parse(extra));
+    </script>
+  </body>
+</html>

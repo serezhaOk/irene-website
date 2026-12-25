@@ -1,0 +1,27 @@
+---
+import Admin from "../../../layouts/Admin.astro";
+import { ORDER_STATUS_LABELS, listOrders } from "../../../lib/orders";
+import { formatEur } from "../../../lib/money";
+
+const orders = await listOrders();
+const date = (ts: number) => new Date(ts * 1000).toLocaleDateString("ru-RU");
+---
+<Admin title="Заказы">
+  <table class="admin-table">
+    <thead><tr><th>№</th><th>Дата</th><th>Покупатель</th><th>Страна</th><th>Сумма</th><th>Статус</th></tr></thead>
+    <tbody>
+      {orders.map((o) => (
+        <tr>
+          <td><a href={`/admin/orders/${o.id}`}>#{o.id}</a></td>
+          <td>{date(o.created_at)}</td>
+          <td>{o.customer_name}<br /><span class="muted">{o.customer_email}</span></td>
+          <td>{o.country}</td>
+          <td>{o.amount_eur_cents != null ? formatEur(o.amount_eur_cents) : "—"}</td>
+          <td><span class={`pill ${o.status === "paid" ? "warn" : "ok"}`}>{ORDER_STATUS_LABELS[o.status]}</span></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  {!orders.length && <p class="muted">Заказов пока нет.</p>}
+  <p><a href="/api/admin/orders.csv">Скачать CSV для бухгалтера</a></p>
+</Admin>

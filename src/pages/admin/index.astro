@@ -1,0 +1,36 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { createDraft, effectiveStatus, listAll } from "../../lib/items";
+import { formatEur } from "../../lib/money";
+
+if (Astro.request.method === "POST") {
+  const item = await createDraft();
+  return Astro.redirect(`/admin/items/${item.id}`, 303);
+}
+const items = await listAll();
+const statusLabel = { available: "В продаже", reserved: "Резерв", sold: "Продано" } as const;
+---
+<Admin title="Вещи">
+  <form method="post" style="margin-bottom:20px">
+    <button class="btn">+ Новая вещь</button>
+  </form>
+  <table class="admin-table">
+    <thead><tr><th></th><th>Артикул</th><th>Название</th><th>Цена</th><th>Публикация</th><th>Наличие</th></tr></thead>
+    <tbody>
+      {items.map((i) => {
+        const status = effectiveStatus(i);
+        return (
+          <tr>
+            <td>{i.cover_key ? <img src={`/photos/${i.cover_key.replace(/\.jpg$/, "-800.jpg")}`} alt="" /> : <div style="width:48px" />}</td>
+            <td><a href={`/admin/items/${i.id}`}>{i.sku}</a></td>
+            <td><a href={`/admin/items/${i.id}`}>{i.title || <span class="muted">без названия</span>}</a></td>
+            <td>{i.price_cents ? formatEur(i.price_cents) : "—"}</td>
+            <td><span class={`pill ${i.published ? "ok" : ""}`}>{i.published ? "Опубликовано" : "Черновик"}</span></td>
+            <td><span class={`pill ${status === "reserved" ? "warn" : ""}`}>{statusLabel[status]}</span></td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+  {!items.length && <p class="muted">Пока пусто. Нажмите «Новая вещь».</p>}
+</Admin>

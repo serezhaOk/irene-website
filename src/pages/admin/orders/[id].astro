@@ -1,0 +1,84 @@
+---
+import Admin from "../../../layouts/Admin.astro";
+import { env } from "../../../lib/env";
+import { sendMail } from "../../../lib/email";
+import { formatEur } from "../../../lib/money";
+import { ORDER_STATUS_LABELS, getOrder, updateOrder, type OrderStatus } from "../../../lib/orders";
+
+const id = Number(Astro.params.id);
+let data = await getOrder(id);
+if (!data) return new Response("Not found", { status: 404 });
+let flash = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const status = String(form.get("status")) as OrderStatus;
+  const tracking = String(form.get("tracking_number") ?? "").trim();
+  const before = data.order;
+  if (!(status in ORDER_STATUS_LABELS)) return new Response("Bad status", { status: 400 });
+
+  await updateOrder(id, { status, tracking_number: tracking, note: String(form.get("note") ?? "").trim() });
+  flash = "Сохранено.";
+
+  // First time a tracking number appears: tell the buyer.
+  if (tracking && !before.tracking_number && before.customer_email) {
+    await sendMail({
+      to: before.customer_email,
+      subject: "Your order is on its way",
+      text: [
+        `Hello${before.customer_name ? ` ${before.customer_name}` : ""},`,
+        "",
+        "Your order has been shipped with CTT.",
+        `Tracking number: ${tracking}`,
+        `Track it here: https://www.ctt.pt/feapl_2/app/open/objectSearch/objectSearch.jspx?objects=${encodeURIComponent(tracking)}`,
+        "",
+        "Thank you for shopping with us.",
+        env.SITE_URL,
+      ].join("\n"),
+    });
+    flash = "Сохранено. Покупателю отправлено письмо с трек-номером.";
+  }
+  data = (await getOrder(id))!;
+}
+
+const { order, items } = data;
+const address = order.shipping_address ? JSON.parse(order.shipping_address) : {};
+const stripeUrl = order.stripe_payment_intent ? `https://dashboard.stripe.com/payments/${order.stripe_payment_intent}` : null;
+---
+<Admin title={`Заказ #${order.id}`}>
+  <p><a href="/admin/orders">← Все заказы</a></p>
+  {flash && <p class="flash">{flash}</p>}
+  <table class="admin-table">
+    <tbody>
+      {items.map((i) => (
+        <tr><td><a href={`/admin/items/${i.item_id}`}>{i.sku}</a></td><td>{i.title}</td><td>{formatEur(i.price_cents)}</td></tr>
+      ))}
+    </tbody>
+  </table>
+  <p>
+    Итого: {order.amount_eur_cents != null ? formatEur(order.amount_eur_cents) : "—"}
+    {order.currency && order.currency !== "eur" && order.amount_total != null &&
+      <span class="muted"> (покупатель заплатил {(order.amount_total / 100).toFixed(2)} {order.currency.toUpperCase()})</span>}
+    {stripeUrl && <> · <a href={stripeUrl} target="_blank">Платёж в Stripe ↗</a></>}
+  </p>
+  <h2>Доставка</h2>
+  <p style="white-space:pre-line">
+    {order.customer_name}
+    {[address.line1, address.line2].filter(Boolean).join(", ")}
+    {[address.postal_code, address.city, address.state].filter(Boolean).join(" ")}
+    {address.country}
+    {address.phone && `Тел.: ${address.phone}`}
+    {order.customer_email}
+  </p>
+  <p class="muted">Зона: {order.zone === "home" ? "своя страна" : order.zone === "us" ? "США, пошлины оплачены магазином" : "остальной мир"}</p>
+  <form method="post" class="form">
+    <label>Трек-номер CTT <input name="tracking_number" value={order.tracking_number ?? ""} /></label>
+    <label>Статус
+      <select name="status">
+        {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => <option value={value} selected={value === order.status}>{label}</option>)}
+      </select>
+    </label>
+    <label>Заметка <textarea name="note" rows="2">{order.note ?? ""}</textarea></label>
+    <div><button class="btn">Сохранить</button></div>
+  </form>
+</Admin>

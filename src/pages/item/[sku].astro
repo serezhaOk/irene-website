@@ -1,0 +1,73 @@
+---
+import Shop from "../../layouts/Shop.astro";
+import { formatEur } from "../../lib/money";
+import { MEASUREMENT_FIELDS, effectiveStatus, getItemBySku, getPhotos, parseMeasurements } from "../../lib/items";
+import { getSettings } from "../../lib/settings";
+
+const item = await getItemBySku(Astro.params.sku ?? "");
+if (!item || !item.published) return new Response(null, { status: 404 });
+
+const [photos, settings] = await Promise.all([getPhotos(item.id), getSettings()]);
+const status = effectiveStatus(item);
+const measurements = parseMeasurements(item.measurements);
+const canBuy = status === "available" && !settings.shop_paused;
+const cover = photos[0] ? `/photos/${photos[0].r2_key}` : undefined;
+const productLd = {
+  "@context": "https://schema.org",
+  "@type": "Product",
+  name: item.title,
+  sku: item.sku,
+  description: item.description,
+  image: photos.map((p) => new URL(`/photos/${p.r2_key}`, Astro.url).href),
+  offers: {
+    "@type": "Offer",
+    price: (item.price_cents / 100).toFixed(2),
+    priceCurrency: "EUR",
+    availability: status === "sold" ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
+    itemCondition: "https://schema.org/NewCondition",
+  },
+};
+---
+<Shop title={item.title} description={item.description.slice(0, 160)} image={cover} track={{ type: "item_view", sku: item.sku }}>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(productLd)} />
+  <div class="item">
+    <div class="gallery">
+      {photos.map((p, i) => (
+        <img src={`/photos/${p.r2_key}`} alt={`${item.title}, photo ${i + 1}`} width={p.width ?? undefined} height={p.height ?? undefined} loading={i === 0 ? "eager" : "lazy"} />
+      ))}
+    </div>
+    <div class="details">
+      <h1>{item.title}</h1>
+      <p>{status === "sold" ? <span class="badge">Sold</span> : formatEur(item.price_cents)}</p>
+      <p style="white-space:pre-line">{item.description}</p>
+      <dl>
+        <dt>Size</dt><dd>{item.size}</dd>
+        {MEASUREMENT_FIELDS.filter(([k]) => measurements[k]).map(([k, label]) => (
+          <><dt>{label}</dt><dd>{measurements[k]} cm</dd></>
+        ))}
+        {item.composition && <><dt>Composition</dt><dd>{item.composition}</dd></>}
+        {item.care && <><dt>Care</dt><dd>{item.care}</dd></>}
+        <dt>Ref.</dt><dd>{item.sku}</dd>
+      </dl>
+      <p>
+        {canBuy && <button class="btn" data-add={item.sku}>Add to bag</button>}
+        {status === "reserved" && <span class="muted">Someone is checking out with this piece right now. It may be back in a few minutes.</span>}
+        {status === "available" && settings.shop_paused && <span class="muted">Orders are paused for a short while.</span>}
+      </p>
+      <p class="muted">One of a kind. Ships with CTT. <a href="/shipping">Shipping &amp; returns</a></p>
+    </div>
+  </div>
+  <script>
+    import { addToBag, getBag } from "../../lib/client";
+    const button = document.querySelector<HTMLButtonElement>("[data-add]");
+    if (button) {
+      const sku = button.dataset.add!;
+      const inBag = () => {
+        button.textContent = "In your bag — view bag";
+        button.onclick = () => (location.href = "/cart");
+      };
+      if (getBag().includes(sku)) inBag();
+      else button.onclick = () => { addToBag(sku); inBag(); };
+    }
+  </script>
+</Shop>

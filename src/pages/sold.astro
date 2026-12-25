@@ -1,0 +1,13 @@
+---
+import Shop from "../layouts/Shop.astro";
+import ItemCard from "../components/ItemCard.astro";
+import { effectiveStatus, listPublished } from "../lib/items";
+
+const items = (await listPublished())
+  .filter((i) => effectiveStatus(i) === "sold")
+  .sort((a, b) => (b.sold_at ?? 0) - (a.sold_at ?? 0));
+---
+<Shop title="Sold" description="Pieces that have found a home.">
+  <h1>Sold</h1>
+  {items.length ? <div class="grid">{items.map((item) => <ItemCard item={item} />)}</div> : <p class="muted">Nothing here yet.</p>}
+</Shop>

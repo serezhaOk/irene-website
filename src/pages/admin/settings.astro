@@ -1,0 +1,49 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "../../lib/env";
+import { formatEur, parseEurToCents } from "../../lib/money";
+import { getSettings, saveSettings } from "../../lib/settings";
+
+let flash = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const cents = (name: string) => parseEurToCents(String(form.get(name) ?? ""));
+  const home = cents("shipping_home");
+  const world = cents("shipping_world");
+  const us = cents("shipping_us");
+  const duty = Number(String(form.get("us_duty_percent")).replace(",", "."));
+  if (home === null || world === null || us === null || !(duty >= 0 && duty <= 100)) {
+    flash = "Проверьте числа: цены в евро, пошлина от 0 до 100 %.";
+  } else {
+    await saveSettings({
+      shop_paused: form.get("shop_paused") === "on",
+      shipping_home_cents: home,
+      shipping_world_cents: world,
+      shipping_us_cents: us,
+      us_duty_percent: duty,
+    });
+    flash = "Сохранено.";
+  }
+}
+const s = await getSettings();
+const eur = (c: number) => (c / 100).toString();
+---
+<Admin title="Настройки">
+  {flash && <p class="flash">{flash}</p>}
+  <form method="post" class="form">
+    <label class="row"><input type="checkbox" name="shop_paused" checked={s.shop_paused} /> Пауза: скрыть кнопки покупки (отпуск, болезнь)</label>
+    <fieldset>
+      <legend>Доставка CTT, € с покупателя</legend>
+      <div class="row">
+        <label>Своя страна ({env.HOME_COUNTRY}) <input name="shipping_home" value={eur(s.shipping_home_cents)} inputmode="decimal" /></label>
+        <label>США <input name="shipping_us" value={eur(s.shipping_us_cents)} inputmode="decimal" /></label>
+        <label>Остальной мир <input name="shipping_world" value={eur(s.shipping_world_cents)} inputmode="decimal" /></label>
+      </div>
+    </fieldset>
+    <label>Пошлина США, % от цены вещи (включается в цену для покупателей из США)
+      <input name="us_duty_percent" value={s.us_duty_percent} inputmode="decimal" style="max-width:120px" />
+    </label>
+    <p class="muted">Пример: вещь за {formatEur(10000)} покупатель из США увидит за {formatEur(Math.round(10000 * (1 + s.us_duty_percent / 100)))}.</p>
+    <div><button class="btn">Сохранить</button></div>
+  </form>
+</Admin>
