@@ -1,0 +1,19 @@
+---
+import { formatEur } from "../lib/money";
+import { effectiveStatus, type ItemWithCover } from "../lib/items";
+
+interface Props {
+  item: ItemWithCover;
+}
+const { item } = Astro.props;
+const status = effectiveStatus(item);
+const thumb = item.cover_key ? `/photos/${item.cover_key.replace(/\.jpg$/, "-800.jpg")}` : null;
+---
+<a class="card" href={`/item/${item.sku.toLowerCase()}`}>
+  {thumb ? <img class="ph" src={thumb} alt={item.title} loading="lazy" /> : <div class="ph" />}
+  <div class="meta">
+    <span>{item.title}</span>
+    {status === "sold" ? <span class="badge">Sold</span> : <span>{formatEur(item.price_cents)}</span>}
+  </div>
+  {status === "reserved" && <span class="badge">On hold</span>}
+</a>

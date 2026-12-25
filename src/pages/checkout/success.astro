@@ -1,0 +1,15 @@
+---
+import Shop from "../../layouts/Shop.astro";
+---
+<Shop title="Thank you">
+  <div class="prose">
+    <h1>Thank you for your order</h1>
+    <p>Your payment went through. A receipt is on its way to your email.</p>
+    <p>We pack every piece by hand and send you a tracking number as soon as the parcel leaves with CTT.</p>
+    <p><a href="/">Back to the shop</a></p>
+  </div>
+  <script>
+    import { setBag } from "../../lib/client";
+    setBag([]);
+  </script>
+</Shop>

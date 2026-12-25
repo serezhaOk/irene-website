@@ -1,0 +1,141 @@
+---
+import Shop from "../layouts/Shop.astro";
+import { COUNTRIES, EU } from "../lib/shipping";
+---
+<Shop title="Bag">
+  <h1>Bag</h1>
+  <div id="bag" data-eu={[...EU].join(",")}>
+    <p class="muted" data-empty hidden>Your bag is empty. <a href="/">Continue shopping</a></p>
+    <div data-rows></div>
+    <div class="totals" data-totals hidden>
+      <label>
+        Ship to
+        <select data-country>
+          <option value="">Choose country</option>
+          {COUNTRIES.map(([code, name]) => <option value={code}>{name}</option>)}
+        </select>
+      </label>
+      <div><span>Items</span><span data-items-total></span></div>
+      <div><span>Shipping (CTT)</span><span data-shipping></span></div>
+      <div><strong>Total</strong><strong data-total></strong></div>
+      <p class="muted" data-duty-note hidden></p>
+      <p class="error" data-error hidden></p>
+      <button class="btn" data-checkout disabled>Checkout</button>
+      <p class="muted">You pay in your own currency on the next step. Each piece is held for you for 30 minutes while you pay.</p>
+    </div>
+  </div>
+  <script>
+    import { getBag, removeFromBag, setBag, track } from "../lib/client";
+
+    type BagItem = { sku: string; title: string; price_cents: number; thumb: string | null; available: boolean };
+    type BagData = {
+      items: BagItem[];
+      shipping: { home: number; us: number; world: number };
+      usDutyPercent: number;
+      homeCountry: string;
+      paused: boolean;
+    };
+
+    const root = document.getElementById("bag")!;
+    const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+    const eu = new Set(root.dataset.eu!.split(","));
+    const fmt = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" });
+    const money = (cents: number) => fmt.format(cents / 100);
+    const country = $<HTMLSelectElement>("[data-country]");
+    const button = $<HTMLButtonElement>("[data-checkout]");
+    const error = $("[data-error]");
+    country.value = localStorage.getItem("country") ?? "";
+
+    let data: BagData | null = null;
+    // Message from the last checkout attempt; kept until the buyer changes something.
+    let checkoutError = "";
+
+    async function load() {
+      const skus = getBag();
+      if (!skus.length) return render();
+      const res = await fetch(`/api/bag?skus=${encodeURIComponent(skus.join(","))}`);
+      data = await res.json();
+      // Forget pieces that were deleted from the shop.
+      setBag(skus.filter((s) => data!.items.some((i) => i.sku === s)));
+      render();
+    }
+
+    function render() {
+      const items = data?.items.filter((i) => getBag().includes(i.sku)) ?? [];
+      $("[data-empty]").hidden = items.length > 0;
+      $("[data-totals]").hidden = items.length === 0;
+      $("[data-rows]").replaceChildren(
+        ...items.map((i) => {
+          const row = document.createElement("div");
+          row.className = "bag-row";
+          const img = i.thumb ? Object.assign(document.createElement("img"), { src: i.thumb, alt: "" }) : document.createElement("div");
+          const info = document.createElement("div");
+          const link = Object.assign(document.createElement("a"), { href: `/item/${i.sku.toLowerCase()}`, textContent: i.title });
+          info.append(link);
+          if (!i.available) info.append(Object.assign(document.createElement("p"), { className: "error", textContent: "No longer available" }));
+          const side = document.createElement("div");
+          side.append(money(i.price_cents), " ");
+          const remove = Object.assign(document.createElement("button"), { textContent: "Remove", className: "btn secondary" });
+          remove.onclick = () => { removeFromBag(i.sku); checkoutError = ""; render(); };
+          side.append(remove);
+          row.append(img, info, side);
+          return row;
+        }),
+      );
+      if (!data || !items.length) return;
+
+      const c = country.value;
+      const zone = !c ? null : c === data.homeCountry ? "home" : c === "US" ? "us" : "world";
+      const duty = zone === "us" ? (100 + data.usDutyPercent) / 100 : 1;
+      const itemsTotal = items.reduce((s, i) => s + Math.round(i.price_cents * duty), 0);
+      const shipping = zone ? data.shipping[zone] : null;
+      $("[data-items-total]").textContent = money(itemsTotal);
+      $("[data-shipping]").textContent = shipping === null ? "—" : money(shipping);
+      $("[data-total]").textContent = money(itemsTotal + (shipping ?? 0));
+
+      const note = $("[data-duty-note]");
+      note.hidden = !c || eu.has(c);
+      note.textContent =
+        c === "US"
+          ? "US import duties are included in the prices. Nothing more to pay on delivery."
+          : "Orders shipped outside the EU may be subject to import duties and taxes, payable by you on delivery.";
+
+      const allAvailable = items.every((i) => i.available);
+      button.disabled = !c || !allAvailable || data.paused;
+      const message = data.paused
+        ? "Orders are paused for a short while."
+        : !allAvailable
+          ? "Please remove the pieces that are no longer available."
+          : checkoutError;
+      error.textContent = message;
+      error.hidden = !message;
+    }
+
+    country.onchange = () => {
+      localStorage.setItem("country", country.value);
+      checkoutError = "";
+      render();
+    };
+
+    button.onclick = async () => {
+      button.disabled = true;
+      checkoutError = "";
+      error.hidden = true;
+      track({ type: "checkout_start" });
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ skus: getBag(), country: country.value }),
+      });
+      const body = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
+      if (res.ok && body.url) {
+        location.href = body.url;
+        return;
+      }
+      checkoutError = body.error;
+      await load();
+    };
+
+    load();
+  </script>
+</Shop>

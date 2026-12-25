@@ -1,0 +1,204 @@
+---
+import Admin from "../../../layouts/Admin.astro";
+import { db, env } from "../../../lib/env";
+import {
+  MEASUREMENT_FIELDS,
+  deleteItem,
+  effectiveStatus,
+  getItemById,
+  getPhotos,
+  missingForPublish,
+  parseMeasurements,
+  setPublished,
+  setStatusManually,
+  updateItem,
+} from "../../../lib/items";
+import { formatEur, parseEurToCents } from "../../../lib/money";
+
+const id = Number(Astro.params.id);
+let item = await getItemById(id);
+if (!item) return new Response("Not found", { status: 404 });
+
+let flash = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("_action") ?? "save");
+  const text = (name: string) => String(form.get(name) ?? "").trim();
+
+  if (action === "save" || action === "publish") {
+    const price = parseEurToCents(text("price") || "0");
+    const measurements: Record<string, number> = {};
+    for (const [key] of MEASUREMENT_FIELDS) {
+      const value = Number(text(`m_${key}`).replace(",", "."));
+      if (value > 0) measurements[key] = value;
+    }
+    await updateItem(id, {
+      title: text("title"),
+      description: text("description"),
+      price_cents: price ?? item.price_cents,
+      category: text("category"),
+      size: text("size"),
+      measurements: JSON.stringify(measurements),
+      composition: text("composition"),
+      care: text("care"),
+      sort_order: Number(text("sort_order")) || 0,
+    });
+    flash = price === null ? "Цена не распознана, оставлена прежняя. Пример: 120 или 120,50." : "Сохранено.";
+  }
+
+  if (action === "publish") {
+    const fresh = (await getItemById(id))!;
+    const missing = missingForPublish(fresh, (await getPhotos(id)).length);
+    if (missing.length) flash = `Сохранено, но опубликовать нельзя. Не хватает: ${missing.join(", ")}.`;
+    else {
+      await setPublished(id, true);
+      flash = "Опубликовано.";
+    }
+  }
+  if (action === "unpublish") {
+    await setPublished(id, false);
+    flash = "Снято с публикации.";
+  }
+  if (action === "mark_sold") {
+    await setStatusManually(id, "sold");
+    flash = "Отмечено как проданное.";
+  }
+  if (action === "mark_available") {
+    await setStatusManually(id, "available");
+    flash = "Вещь снова в продаже.";
+  }
+
+  if (action === "photo_delete" || action === "photo_cover" || action === "photo_left" || action === "photo_right") {
+    const photoId = Number(form.get("photo"));
+    const photos = await getPhotos(id);
+    const index = photos.findIndex((p) => p.id === photoId);
+    if (index >= 0) {
+      const order = photos.map((p) => p.id);
+      if (action === "photo_delete") {
+        const key = photos[index].r2_key;
+        await env.PHOTOS.delete([key, key.replace(/\.jpg$/, "-800.jpg")]);
+        await db().prepare("DELETE FROM photos WHERE id = ?").bind(photoId).run();
+        order.splice(index, 1);
+      } else {
+        const [moved] = order.splice(index, 1);
+        const target = action === "photo_cover" ? 0 : action === "photo_left" ? Math.max(0, index - 1) : Math.min(order.length, index + 1);
+        order.splice(target, 0, moved);
+      }
+      await db().batch(order.map((pid, position) => db().prepare("UPDATE photos SET position = ? WHERE id = ?").bind(position, pid)));
+    }
+  }
+
+  if (action === "delete") {
+    if (item.status === "sold") flash = "Проданную вещь удалить нельзя: она есть в заказах.";
+    else {
+      const photos = await getPhotos(id);
+      if (photos.length) await env.PHOTOS.delete(photos.flatMap((p) => [p.r2_key, p.r2_key.replace(/\.jpg$/, "-800.jpg")]));
+      await deleteItem(id);
+      return Astro.redirect("/admin", 303);
+    }
+  }
+
+  item = (await getItemById(id))!;
+}
+
+const photos = await getPhotos(id);
+const measurements = parseMeasurements(item.measurements);
+const status = effectiveStatus(item);
+const missing = missingForPublish(item, photos.length);
+const thumb = (key: string) => `/photos/${key.replace(/\.jpg$/, "-800.jpg")}`;
+---
+<Admin title={`${item.sku} ${item.title}`}>
+  <p class="row">
+    <a href="/admin">← Все вещи</a>
+    {item.published ? <a href={`/item/${item.sku.toLowerCase()}`} target="_blank">Открыть на сайте ↗</a> : null}
+    <span class={`pill ${item.published ? "ok" : ""}`}>{item.published ? "Опубликовано" : "Черновик"}</span>
+    <span class={`pill ${status === "reserved" ? "warn" : ""}`}>
+      {status === "available" ? "В продаже" : status === "reserved" ? "Резерв: идёт оплата" : "Продано"}
+    </span>
+  </p>
+  {flash && <p class="flash">{flash}</p>}
+
+  <h2>Фото</h2>
+  <div class="photos">
+    {photos.map((p, i) => (
+      <figure>
+        <img src={thumb(p.r2_key)} alt="" />
+        <form method="post" class="actions">
+          <input type="hidden" name="photo" value={p.id} />
+          {i > 0 && <button class="small" name="_action" value="photo_cover" title="Сделать обложкой">★</button>}
+          {i > 0 && <button class="small" name="_action" value="photo_left" title="Левее">←</button>}
+          {i < photos.length - 1 && <button class="small" name="_action" value="photo_right" title="Правее">→</button>}
+          <button class="small" name="_action" value="photo_delete" title="Удалить" onclick="return confirm('Удалить фото?')">✕</button>
+        </form>
+        {i === 0 && <span class="muted small">обложка</span>}
+      </figure>
+    ))}
+  </div>
+  <p class="row">
+    <label class="btn secondary">
+      Добавить фото
+      <input type="file" accept="image/*" multiple hidden data-upload={item.id} />
+    </label>
+    <span class="muted" data-upload-status></span>
+  </p>
+
+  <h2>Описание</h2>
+  <form method="post" class="form">
+    <label>Название <input name="title" value={item.title} /></label>
+    <label>Описание <textarea name="description" rows="6">{item.description}</textarea></label>
+    <div class="row">
+      <label>Цена, € <input name="price" inputmode="decimal" value={item.price_cents ? (item.price_cents / 100).toString() : ""} /></label>
+      <label>Категория <input name="category" value={item.category} list="categories" /></label>
+      <label>Размер <input name="size" value={item.size} /></label>
+    </div>
+    <datalist id="categories">
+      <option value="Dresses" /><option value="Tops" /><option value="Knitwear" /><option value="Outerwear" />
+      <option value="Trousers" /><option value="Skirts" /><option value="Accessories" />
+    </datalist>
+    <fieldset>
+      <legend>Замеры, см</legend>
+      <div class="measurements">
+        {MEASUREMENT_FIELDS.map(([key, label]) => (
+          <label>{label} <input name={`m_${key}`} inputmode="decimal" value={measurements[key] ?? ""} /></label>
+        ))}
+      </div>
+    </fieldset>
+    <label>Состав <input name="composition" value={item.composition} placeholder="100% wool" /></label>
+    <label>Уход <input name="care" value={item.care} placeholder="Hand wash cold" /></label>
+    <label>Порядок в каталоге <input name="sort_order" type="number" value={item.sort_order} style="max-width:120px" /></label>
+    {!item.published && missing.length > 0 && <p class="muted">Для публикации не хватает: {missing.join(", ")}.</p>}
+    <div class="row">
+      <button class="btn" name="_action" value="save">Сохранить</button>
+      {item.published
+        ? <button class="btn secondary" name="_action" value="unpublish">Снять с публикации</button>
+        : <button class="btn secondary" name="_action" value="publish">Сохранить и опубликовать</button>}
+    </div>
+  </form>
+
+  <h2>Наличие</h2>
+  <form method="post" class="row">
+    {status !== "sold" && (
+      <button class="btn secondary" name="_action" value="mark_sold"
+        onclick={status === "reserved" ? "return confirm('Вещь сейчас в резерве: покупатель на сайте оплачивает её. Если оплата пройдёт, деньги вернутся автоматически. Отметить проданной?')" : undefined}>
+        Продано в другом месте
+      </button>
+    )}
+    {status === "sold" && <button class="btn secondary" name="_action" value="mark_available">Вернуть в продажу (возврат)</button>}
+    {item.status !== "sold" && (
+      <button class="btn secondary" name="_action" value="delete" onclick="return confirm('Удалить вещь насовсем?')">Удалить вещь</button>
+    )}
+  </form>
+  <p class="muted">Цена сейчас: {item.price_cents ? formatEur(item.price_cents) : "не задана"}.</p>
+
+  <script>
+    import { uploadPhotos } from "../../../lib/upload";
+    const input = document.querySelector<HTMLInputElement>("[data-upload]")!;
+    const status = document.querySelector<HTMLElement>("[data-upload-status]")!;
+    input.onchange = async () => {
+      if (!input.files?.length) return;
+      const ok = await uploadPhotos(Number(input.dataset.upload), [...input.files], (msg) => (status.textContent = msg));
+      if (ok) location.reload();
+    };
+  </script>
+</Admin>

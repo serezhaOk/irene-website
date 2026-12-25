@@ -1,0 +1,61 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const path = Astro.url.pathname;
+const nav = [
+  ["/admin", "Вещи"],
+  ["/admin/orders", "Заказы"],
+  ["/admin/stats", "Аналитика"],
+  ["/admin/settings", "Настройки"],
+];
+---
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · Админка</title>
+    <style is:global>
+      .admin-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+      .admin-table td, .admin-table th { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      .admin-table img { width: 48px; aspect-ratio: 4 / 5; object-fit: cover; background: #eeece8; }
+      .form { display: grid; gap: 14px; max-width: 720px; }
+      .form label { display: grid; gap: 4px; min-width: 0; }
+      .form input:not([type="checkbox"]), .form textarea, .form select { width: 100%; min-width: 0; }
+      .form .row > label { flex: 1 1 160px; }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+      .measurements { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+      .photos { display: flex; flex-wrap: wrap; gap: 12px; }
+      .photos figure { margin: 0; display: grid; gap: 4px; width: 140px; align-content: start; }
+      .photos img { width: 140px; height: 175px; object-fit: cover; background: #eeece8; }
+      .photos .actions { display: flex; gap: 4px; }
+      .photos button, .small { padding: 4px 8px; font-size: 13px; }
+      .flash { padding: 10px 14px; background: #fff4d6; border: 1px solid #ecd48a; }
+      .pill { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; white-space: nowrap; }
+      .pill.ok { background: #e4f2e4; border-color: #b7d9b7; }
+      .pill.warn { background: #fff4d6; border-color: #ecd48a; }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="logo" href="/admin">Админка</a>
+        <nav class="nav">
+          {nav.map(([href, label]) => (
+            <a href={href} aria-current={(href === "/admin" ? path === href || path.startsWith("/admin/items") : path.startsWith(href)) ? "page" : undefined}>{label}</a>
+          ))}
+          <a href="/" target="_blank">Сайт ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>{title}</h1>
+      <slot />
+    </main>
+  </body>
+</html>
