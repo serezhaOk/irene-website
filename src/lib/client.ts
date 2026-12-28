@@ -13,10 +13,13 @@ export function getBag(): string[] {
 
 export function setBag(skus: string[]) {
   localStorage.setItem(KEY, JSON.stringify([...new Set(skus)]));
-  for (const el of document.querySelectorAll("[data-bag-count]")) el.textContent = String(skus.length);
+  for (const el of document.querySelectorAll("[data-bag-count]")) el.textContent = bagLabel(skus.length);
 }
 
 export const bagCount = () => getBag().length;
+
+/** Suffix after "Bag" in the header; an empty bag shows no number. */
+export const bagLabel = (count: number) => (count ? ` (${count})` : "");
 
 export function addToBag(sku: string) {
   setBag([...getBag(), sku]);

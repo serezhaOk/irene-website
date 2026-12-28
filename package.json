@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/instrument-serif": "^6.0.0",
     "astro": "^7.5.3",
     "jose": "^6.3.1",
     "stripe": "^23.4.0"

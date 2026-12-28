@@ -12,17 +12,24 @@ const size = Astro.url.searchParams.get("size") ?? "";
 const shown = items.filter((i) => (!category || i.category === category) && (!size || i.size === size));
 ---
 <Shop>
-  <h1>Shop</h1>
+  <header class="hero">
+    <h1>Selected Archive Vintage</h1>
+    <p>A collection of hand-picked Avantgarde pieces</p>
+  </header>
   {(categories.length > 1 || sizes.length > 1) && (
-    <form method="get" style="display:flex;gap:12px;margin-bottom:24px">
-      <select name="category" onchange="this.form.submit()">
-        <option value="">All categories</option>
-        {categories.map((c) => <option value={c} selected={c === category}>{c}</option>)}
-      </select>
-      <select name="size" onchange="this.form.submit()">
-        <option value="">All sizes</option>
-        {sizes.map((s) => <option value={s} selected={s === size}>{s}</option>)}
-      </select>
+    <form method="get" class="filters">
+      <label>
+        <select name="category" aria-label="Category" onchange="this.form.submit()">
+          <option value="">All categories</option>
+          {categories.map((c) => <option value={c} selected={c === category}>{c}</option>)}
+        </select>
+      </label>
+      <label>
+        <select name="size" aria-label="Size" onchange="this.form.submit()">
+          <option value="">All sizes</option>
+          {sizes.map((s) => <option value={s} selected={s === size}>{s}</option>)}
+        </select>
+      </label>
       <noscript><button class="btn secondary">Filter</button></noscript>
     </form>
   )}

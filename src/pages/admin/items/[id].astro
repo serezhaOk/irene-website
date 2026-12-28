@@ -42,6 +42,11 @@ if (Astro.request.method === "POST") {
       measurements: JSON.stringify(measurements),
       composition: text("composition"),
       care: text("care"),
+      brand: text("brand"),
+      colour: text("colour"),
+      fit: text("fit"),
+      condition: text("condition"),
+      condition_notes: text("condition_notes"),
       sort_order: Number(text("sort_order")) || 0,
     });
     flash = price === null ? "Цена не распознана, оставлена прежняя. Пример: 120 или 120,50." : "Сохранено.";
@@ -146,12 +151,15 @@ const thumb = (key: string) => `/photos/${key.replace(/\.jpg$/, "-800.jpg")}`;
   <h2>Описание</h2>
   <form method="post" class="form">
     <label>Название <input name="title" value={item.title} /></label>
+    <label>Бренд <input name="brand" value={item.brand} placeholder="Ann Demeulemeester" /></label>
     <label>Описание <textarea name="description" rows="6">{item.description}</textarea></label>
     <div class="row">
       <label>Цена, € <input name="price" inputmode="decimal" value={item.price_cents ? (item.price_cents / 100).toString() : ""} /></label>
       <label>Категория <input name="category" value={item.category} list="categories" /></label>
-      <label>Размер <input name="size" value={item.size} /></label>
+      <label>Размер <input name="size" value={item.size} placeholder="M" /></label>
+      <label>Цвет <input name="colour" value={item.colour} placeholder="Black" /></label>
     </div>
+    <label>Посадка <textarea name="fit" rows="3" placeholder={"Size 38\nFits like S-M\nShown on size M, 176 cm tall"}>{item.fit}</textarea></label>
     <datalist id="categories">
       <option value="Dresses" /><option value="Tops" /><option value="Knitwear" /><option value="Outerwear" />
       <option value="Trousers" /><option value="Skirts" /><option value="Accessories" />
@@ -165,6 +173,12 @@ const thumb = (key: string) => `/photos/${key.replace(/\.jpg$/, "-800.jpg")}`;
       </div>
     </fieldset>
     <label>Состав <input name="composition" value={item.composition} placeholder="100% wool" /></label>
+    <label>Состояние <input name="condition" value={item.condition} list="conditions" placeholder="Very good" /></label>
+    <datalist id="conditions">
+      <option value="New with tags" /><option value="New without tags" /><option value="Very good" />
+      <option value="Good" /><option value="Satisfactory" />
+    </datalist>
+    <label>Следы носки <textarea name="condition_notes" rows="3" placeholder="Slight pilling around the hips">{item.condition_notes}</textarea></label>
     <label>Уход <input name="care" value={item.care} placeholder="Hand wash cold" /></label>
     <label>Порядок в каталоге <input name="sort_order" type="number" value={item.sort_order} style="max-width:120px" /></label>
     {!item.published && missing.length > 0 && <p class="muted">Для публикации не хватает: {missing.join(", ")}.</p>}

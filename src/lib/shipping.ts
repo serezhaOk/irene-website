@@ -44,3 +44,38 @@ export const COUNTRIES: [code: string, name: string][] = [
   ["JP", "Japan"], ["KR", "South Korea"], ["SG", "Singapore"], ["HK", "Hong Kong"],
   ["IL", "Israel"], ["AE", "United Arab Emirates"],
 ];
+
+export interface ShippingRegion {
+  name: string;
+  cents: number;
+  /** Estimated delivery time in working days. */
+  days: string;
+  note?: string;
+}
+
+/**
+ * Zones as shown to buyers, with the same prices as in the bag. The EU is
+ * listed separately from the rest of the world because no duties apply there.
+ * TODO: the delivery times are estimates, to be confirmed by the owner.
+ */
+export function shippingRegions(s: Settings, home: string): ShippingRegion[] {
+  return [
+    { name: COUNTRIES.find(([code]) => code === home)?.[1] ?? home, cents: shippingCents("home", s), days: "1–3" },
+    { name: EU.has(home) ? "Other EU countries" : "European Union", cents: shippingCents("world", s), days: "4–8" },
+    {
+      name: "United States",
+      cents: shippingCents("us", s),
+      days: "7–15",
+      note:
+        s.us_duty_percent > 0
+          ? `Import duties (${s.us_duty_percent}%) are added to the item price in your bag. Nothing more to pay on delivery.`
+          : "Nothing more to pay on delivery.",
+    },
+    {
+      name: "Rest of the world",
+      cents: shippingCents("world", s),
+      days: "7–20",
+      note: "Import duties and taxes may be payable by you on delivery.",
+    },
+  ];
+}

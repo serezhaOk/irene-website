@@ -12,5 +12,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     response.headers.set("Cache-Control", "no-store");
     return response;
   }
-  return next();
+  const response = await next();
+  // The free *.workers.dev address is for previews: keep it out of search results.
+  if (ctx.url.hostname.endsWith(".workers.dev")) response.headers.set("X-Robots-Tag", "noindex");
+  return response;
 });

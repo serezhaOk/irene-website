@@ -1,0 +1,59 @@
+---
+import type { Photo } from "../lib/items";
+
+interface Props {
+  photos: Photo[];
+  title: string;
+  sizes: string;
+  /** Makes every photo a link, e.g. from the catalogue to the item page. */
+  href?: string;
+  /** Load the first photo right away: for photos at the top of the page. */
+  eager?: boolean;
+  class?: string;
+}
+const { photos, title, sizes, href, eager = false, class: className } = Astro.props;
+const Slide = href ? "a" : "div";
+
+const slides = photos.map(({ r2_key, width, height }) => {
+  const src = `/photos/${r2_key}`;
+  const thumb = src.replace(/\.jpg$/, "-800.jpg");
+  if (!width || !height) return { src, width: undefined, height: undefined, srcset: undefined };
+  // The thumbnail is 800 px on its longer side.
+  const thumbWidth = Math.round(width * Math.min(1, 800 / Math.max(width, height)));
+  return { src, width, height, srcset: `${thumb} ${thumbWidth}w, ${src} ${width}w` };
+});
+---
+<div class:list={["carousel", className]} data-carousel>
+  <div class="track" data-track>
+    {slides.map((photo, i) => (
+      <Slide class="slide" href={href} tabindex={href ? -1 : undefined}>
+        <img {...photo} sizes={sizes} alt={`${title}, photo ${i + 1}`} loading={eager && i === 0 ? "eager" : "lazy"} draggable="false" />
+      </Slide>
+    ))}
+  </div>
+  {slides.length > 1 && (
+    <>
+      <button class="arrow prev" type="button" aria-label="Previous photo" data-step="-1" disabled>←</button>
+      <button class="arrow next" type="button" aria-label="Next photo" data-step="1">→</button>
+      <div class="dots" aria-hidden="true">{slides.map((_, i) => <span class:list={[{ active: i === 0 }]} />)}</div>
+    </>
+  )}
+</div>
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>("[data-carousel]")) {
+    const track = root.querySelector<HTMLElement>("[data-track]")!;
+    const dots = [...root.querySelectorAll(".dots span")];
+    const arrows = [...root.querySelectorAll<HTMLButtonElement>("[data-step]")];
+    if (!dots.length) continue;
+    const current = () => Math.round(track.scrollLeft / track.clientWidth);
+    track.addEventListener("scroll", () => {
+      const index = current();
+      dots.forEach((dot, i) => dot.classList.toggle("active", i === index));
+      arrows[0].disabled = index === 0;
+      arrows[1].disabled = index === dots.length - 1;
+    }, { passive: true });
+    for (const arrow of arrows) {
+      arrow.onclick = () => track.scrollTo({ left: (current() + Number(arrow.dataset.step)) * track.clientWidth });
+    }
+  }
+</script>

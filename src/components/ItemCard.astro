@@ -1,19 +1,24 @@
 ---
+import PhotoCarousel from "./PhotoCarousel.astro";
 import { formatEur } from "../lib/money";
-import { effectiveStatus, type ItemWithCover } from "../lib/items";
+import { effectiveStatus, type ItemWithPhotos } from "../lib/items";
 
 interface Props {
-  item: ItemWithCover;
+  item: ItemWithPhotos;
 }
 const { item } = Astro.props;
 const status = effectiveStatus(item);
-const thumb = item.cover_key ? `/photos/${item.cover_key.replace(/\.jpg$/, "-800.jpg")}` : null;
+const href = `/item/${item.sku.toLowerCase()}`;
 ---
-<a class="card" href={`/item/${item.sku.toLowerCase()}`}>
-  {thumb ? <img class="ph" src={thumb} alt={item.title} loading="lazy" /> : <div class="ph" />}
-  <div class="meta">
+<article class="card">
+  {item.photos.length ? (
+    <PhotoCarousel photos={item.photos} title={item.title} href={href} sizes="(max-width: 700px) 100vw, (max-width: 1920px) 34vw, 640px" />
+  ) : (
+    <a class="ph" href={href} tabindex="-1" aria-hidden="true" />
+  )}
+  <a class="meta" href={href}>
     <span>{item.title}</span>
     {status === "sold" ? <span class="badge">Sold</span> : <span>{formatEur(item.price_cents)}</span>}
-  </div>
+  </a>
   {status === "reserved" && <span class="badge">On hold</span>}
-</a>
+</article>

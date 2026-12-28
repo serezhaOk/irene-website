@@ -3,6 +3,8 @@ import Shop from "../../layouts/Shop.astro";
 import { formatEur } from "../../lib/money";
 import { MEASUREMENT_FIELDS, effectiveStatus, getItemBySku, getPhotos, parseMeasurements } from "../../lib/items";
 import { getSettings } from "../../lib/settings";
+import PhotoCarousel from "../../components/PhotoCarousel.astro";
+import ShippingInfo from "../../components/ShippingInfo.astro";
 
 const item = await getItemBySku(Astro.params.sku ?? "");
 if (!item || !item.published) return new Response(null, { status: 404 });
@@ -10,6 +12,19 @@ if (!item || !item.published) return new Response(null, { status: 404 });
 const [photos, settings] = await Promise.all([getPhotos(item.id), getSettings()]);
 const status = effectiveStatus(item);
 const measurements = parseMeasurements(item.measurements);
+const measured = MEASUREMENT_FIELDS.filter(([k]) => measurements[k]).map(([k, label]) => `${label}: ${measurements[k]} cm`);
+// "Very good" reads as "Very good condition"; "New with tags" stays as is.
+const grade = item.condition && (/^new|condition$/i.test(item.condition) ? item.condition : `${item.condition} condition`);
+const summary = [item.brand, item.size, grade].filter(Boolean).join(" · ");
+const specs = [
+  ["Color", item.colour],
+  ["Fabric", item.composition],
+  ["Size & Fit", item.fit || item.size],
+  ["Measurements", measured.join("\n")],
+  ["Condition", item.condition_notes || item.condition],
+].filter(([, value]) => value);
+// The design sets cents smaller: "€160." + "00".
+const [, euros, cents] = formatEur(item.price_cents).match(/^(.*\.)(\d+)$/)!;
 const canBuy = status === "available" && !settings.shop_paused;
 const cover = photos[0] ? `/photos/${photos[0].r2_key}` : undefined;
 const productLd = {
@@ -17,6 +32,8 @@ const productLd = {
   "@type": "Product",
   name: item.title,
   sku: item.sku,
+  ...(item.brand && { brand: { "@type": "Brand", name: item.brand } }),
+  ...(item.colour && { color: item.colour }),
   description: item.description,
   image: photos.map((p) => new URL(`/photos/${p.r2_key}`, Astro.url).href),
   offers: {
@@ -24,41 +41,45 @@ const productLd = {
     price: (item.price_cents / 100).toFixed(2),
     priceCurrency: "EUR",
     availability: status === "sold" ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
-    itemCondition: "https://schema.org/NewCondition",
+    itemCondition: item.condition.startsWith("New") ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
   },
 };
 ---
 <Shop title={item.title} description={item.description.slice(0, 160)} image={cover} track={{ type: "item_view", sku: item.sku }}>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(productLd)} />
   <div class="item">
-    <div class="gallery">
-      {photos.map((p, i) => (
-        <img src={`/photos/${p.r2_key}`} alt={`${item.title}, photo ${i + 1}`} width={p.width ?? undefined} height={p.height ?? undefined} loading={i === 0 ? "eager" : "lazy"} />
-      ))}
-    </div>
+    <PhotoCarousel class="gallery" photos={photos} title={item.title} eager sizes="(max-width: 700px) 100vw, (max-width: 1920px) 50vw, 960px" />
     <div class="details">
-      <h1>{item.title}</h1>
-      <p>{status === "sold" ? <span class="badge">Sold</span> : formatEur(item.price_cents)}</p>
-      <p style="white-space:pre-line">{item.description}</p>
-      <dl>
-        <dt>Size</dt><dd>{item.size}</dd>
-        {MEASUREMENT_FIELDS.filter(([k]) => measurements[k]).map(([k, label]) => (
-          <><dt>{label}</dt><dd>{measurements[k]} cm</dd></>
-        ))}
-        {item.composition && <><dt>Composition</dt><dd>{item.composition}</dd></>}
-        {item.care && <><dt>Care</dt><dd>{item.care}</dd></>}
-        <dt>Ref.</dt><dd>{item.sku}</dd>
-      </dl>
-      <p>
+      <header>
+        <h1>{item.title}</h1>
+        {summary && <p class="summary">{summary}</p>}
+      </header>
+      <div class="buy">
+        <p class="price">{status === "sold" ? "Sold" : <>{euros}<small>{cents}</small></>}</p>
         {canBuy && <button class="btn" data-add={item.sku}>Add to bag</button>}
-        {status === "reserved" && <span class="muted">Someone is checking out with this piece right now. It may be back in a few minutes.</span>}
-        {status === "available" && settings.shop_paused && <span class="muted">Orders are paused for a short while.</span>}
-      </p>
-      <p class="muted">One of a kind. Ships with CTT. <a href="/shipping">Shipping &amp; returns</a></p>
+        {status === "reserved" && <p class="muted">Someone is checking out with this piece right now. It may be back in a few minutes.</p>}
+        {status === "available" && settings.shop_paused && <p class="muted">Orders are paused for a short while.</p>}
+      </div>
+      <p class="description">{item.description}</p>
+      <dl>
+        {specs.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+      <ShippingInfo settings={settings} />
+      {item.care && (
+        <details class="disclosure">
+          <summary>Care</summary>
+          <p>{item.care}</p>
+        </details>
+      )}
     </div>
   </div>
   <script>
     import { addToBag, getBag } from "../../lib/client";
+
+    // Lets CSS stick the column by its bottom edge when it is taller than the window.
+    const details = document.querySelector<HTMLElement>(".details")!;
+    new ResizeObserver(() => details.style.setProperty("--height", `${details.offsetHeight}px`)).observe(details);
+
     const button = document.querySelector<HTMLButtonElement>("[data-add]");
     if (button) {
       const sku = button.dataset.add!;

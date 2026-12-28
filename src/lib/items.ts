@@ -13,6 +13,14 @@ export interface Item {
   measurements: string;
   composition: string;
   care: string;
+  brand: string;
+  colour: string;
+  /** Label size, how it fits, who wears it on the photos. Free text, may have several lines. */
+  fit: string;
+  /** Short grade, e.g. "Very good". */
+  condition: string;
+  /** Signs of wear. */
+  condition_notes: string;
   published: number;
   status: ItemStatus;
   reserved_until: number | null;
@@ -35,6 +43,10 @@ export interface Photo {
 
 export interface ItemWithCover extends Item {
   cover_key: string | null;
+}
+
+export interface ItemWithPhotos extends Item {
+  photos: Photo[];
 }
 
 /** A reservation whose time ran out counts as available again. */
@@ -64,12 +76,17 @@ export function parseMeasurements(json: string): Record<string, number> {
 
 const COVER = `(SELECT r2_key FROM photos p WHERE p.item_id = items.id ORDER BY position, id LIMIT 1) AS cover_key`;
 
-/** Published items, split by the storefront into Shop and Sold. */
-export async function listPublished(): Promise<ItemWithCover[]> {
-  const { results } = await db()
-    .prepare(`SELECT items.*, ${COVER} FROM items WHERE published = 1 ORDER BY sort_order, id DESC`)
-    .all<ItemWithCover>();
-  return results;
+/** Published items with all their photos, split by the storefront into Shop and Sold. */
+export async function listPublished(): Promise<ItemWithPhotos[]> {
+  const [items, photos] = await db().batch([
+    db().prepare("SELECT * FROM items WHERE published = 1 ORDER BY sort_order, id DESC"),
+    db().prepare(
+      `SELECT photos.* FROM photos JOIN items ON items.id = photos.item_id
+       WHERE items.published = 1 ORDER BY photos.position, photos.id`,
+    ),
+  ]);
+  const byItem = Map.groupBy(photos.results as Photo[], (p) => p.item_id);
+  return (items.results as Item[]).map((item) => ({ ...item, photos: byItem.get(item.id) ?? [] }));
 }
 
 export async function listAll(): Promise<ItemWithCover[]> {
@@ -120,17 +137,22 @@ export async function createDraft(): Promise<Item> {
 
 export type ItemFields = Pick<
   Item,
-  "title" | "description" | "price_cents" | "category" | "size" | "measurements" | "composition" | "care" | "sort_order"
+  | "title" | "description" | "price_cents" | "category" | "size" | "measurements" | "composition" | "care" | "sort_order"
+  | "brand" | "colour" | "fit" | "condition" | "condition_notes"
 >;
 
 export async function updateItem(id: number, f: ItemFields) {
   await db()
     .prepare(
       `UPDATE items SET title = ?, description = ?, price_cents = ?, category = ?, size = ?,
-         measurements = ?, composition = ?, care = ?, sort_order = ?, updated_at = unixepoch()
+         measurements = ?, composition = ?, care = ?, sort_order = ?,
+         brand = ?, colour = ?, fit = ?, condition = ?, condition_notes = ?, updated_at = unixepoch()
        WHERE id = ?`,
     )
-    .bind(f.title, f.description, f.price_cents, f.category, f.size, f.measurements, f.composition, f.care, f.sort_order, id)
+    .bind(
+      f.title, f.description, f.price_cents, f.category, f.size, f.measurements, f.composition, f.care, f.sort_order,
+      f.brand, f.colour, f.fit, f.condition, f.condition_notes, id,
+    )
     .run();
 }
 

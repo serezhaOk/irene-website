@@ -1,0 +1,20 @@
+---
+import { env } from "../lib/env";
+import { formatEur } from "../lib/money";
+import type { Settings } from "../lib/settings";
+import { shippingRegions } from "../lib/shipping";
+
+interface Props { settings: Settings }
+const regions = shippingRegions(Astro.props.settings, env.HOME_COUNTRY);
+---
+<details class="disclosure">
+  <summary>Shipping info</summary>
+  <ul>
+    {regions.map(({ name, cents, note }) => (
+      <li>
+        <span>{name}{note && <small>{note}</small>}</span>
+        <span>{formatEur(cents)}</span>
+      </li>
+    ))}
+  </ul>
+</details>

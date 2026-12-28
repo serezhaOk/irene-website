@@ -1,0 +1,194 @@
+/* Storefront layout. Photos run edge to edge and grow with the window up to
+   1920 px; beyond that the layout is centred on white. */
+/* Editorial New and PP Object Sans (Pangram Pangram) need a web licence, so the
+   files are not in the repo: they are used only where installed, everyone else
+   gets Instrument Serif and Inter. With a licence, add url() to each src. */
+@font-face { font-family: "Editorial New Local"; src: local("EditorialNew-Ultralight"), local("Editorial New Ultralight"); }
+@font-face { font-family: "Object Sans Local"; font-weight: 400; src: local("PPObjectSans-Regular"), local("PP Object Sans Regular"); }
+@font-face { font-family: "Object Sans Local"; font-weight: 500; src: local("PPObjectSans-Medium"), local("PP Object Sans Medium"); }
+@font-face { font-family: "Object Sans Local"; font-weight: 700; src: local("PPObjectSans-Bold"), local("PP Object Sans Bold"); }
+.shop {
+  --bg: #fff;
+  --ink: #000;
+  --serif: "Editorial New Local", "Instrument Serif", Georgia, serif;
+  --gutter: clamp(16px, 2.65vw, 40px);
+  font-family: "Object Sans Local", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+}
+html:has(.shop) { background: #fff; }
+.shop .wrap { max-width: 1920px; padding-inline: var(--gutter); }
+
+.shop main { padding-block: 32px 64px; }
+.shop .site-header { border: 0; }
+.shop .site-header .wrap { height: auto; padding-block: 30px; line-height: 17px; }
+.shop .logo { font-weight: 700; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.shop .nav { gap: clamp(14px, 2.06vw, 31px); }
+.shop .site-footer { border: 0; }
+.shop .site-footer .wrap { justify-content: space-between; align-items: center; gap: 16px 32px; }
+.footer-brand, .footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
+.footer-links a { text-decoration: none; }
+.footer-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.social { display: flex; gap: 4px; }
+/* Padding makes the 18 px icons easier to tap. */
+.social a { display: block; padding: 8px; color: #000; }
+.social svg { display: block; }
+
+/* Block spacing follows the 1512 px design and shrinks on small screens. */
+.hero { margin: clamp(16px, 3.2vw, 48px) 0 clamp(32px, 3.3vw, 50px); text-align: center; }
+.hero h1 {
+  margin: 0;
+  font-family: var(--serif);
+  /* Scales so the title stays on one line on phones. */
+  font-size: min(9.4vw, 71.2px);
+  font-weight: 400;
+  line-height: 1.28;
+}
+.hero p { margin: 12px 0 0; line-height: 17px; }
+
+.filters { display: flex; justify-content: center; gap: 60px; margin-bottom: 30px; }
+.filters label { position: relative; border-bottom: 1px solid rgb(0 0 0 / 0.2); }
+.filters label::after { content: "+" / ""; position: absolute; right: 0; top: 10px; line-height: 17px; pointer-events: none; }
+.filters select {
+  display: block;
+  appearance: none;
+  field-sizing: content;
+  box-sizing: content-box;
+  height: 17px;
+  padding: 10px 30px 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  line-height: 17px;
+  cursor: pointer;
+}
+
+.shop .grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 1px;
+  margin-inline: calc(-1 * var(--gutter));
+}
+.shop .card { min-width: 0; }
+.shop .card .ph { display: block; aspect-ratio: 4 / 5; background: #d9d9d9; }
+.shop .card .meta { margin: 0; padding: 12px 16px 0; font-size: 14px; text-decoration: none; }
+.shop .card > .badge { padding: 0 16px; }
+
+/* Swipeable photos: catalogue cards everywhere, the item page on phones.
+   Every frame is 4:5, the format the photos are shot in. */
+.carousel { position: relative; min-width: 0; }
+.carousel .track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.carousel .track::-webkit-scrollbar { display: none; }
+.carousel .slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.carousel img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: #d9d9d9; }
+.carousel .dots {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.75);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.carousel .dots span { width: 6px; height: 6px; border-radius: 50%; background: rgb(0 0 0 / 0.25); transition: background 0.15s; }
+.carousel .dots .active { background: #000; }
+/* Arrows are for a mouse; touch screens swipe. */
+.carousel .arrow { display: none; }
+@media (hover: hover) {
+  .carousel .arrow {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.75);
+    color: #000;
+    font: inherit;
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 0.15s;
+    cursor: pointer;
+  }
+  .carousel .prev { left: 12px; }
+  .carousel .next { right: 12px; }
+  .carousel:hover .arrow:not(:disabled), .carousel .arrow:focus-visible { opacity: 1; }
+  .carousel .arrow:disabled { pointer-events: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .carousel .track { scroll-behavior: smooth; }
+}
+
+/* Item page: photos fill the left half, details sit in the right one. */
+.shop main:has(.item) { padding-top: 10px; }
+.shop .item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; margin-inline: calc(-1 * var(--gutter)); }
+.shop .gallery { display: block; }
+@media (min-width: 701px) {
+  /* Room for the details column: photos go one under another, uncropped. */
+  .gallery .track { display: grid; gap: 1px; overflow: visible; }
+  .gallery img { aspect-ratio: auto; }
+  .gallery .dots, .gallery .arrow { display: none; }
+}
+.shop .details {
+  position: sticky;
+  top: min(0px, calc(100vh - var(--height, 0px)));
+  align-self: start;
+  display: grid;
+  gap: 30px;
+  max-width: calc(600px + 3 * var(--gutter));
+  padding: 0 var(--gutter) 40px calc(2 * var(--gutter));
+  line-height: 17px;
+}
+.details p, .details dl, .details dd { margin: 0; }
+.shop .details h1, .details .price { font-family: var(--serif); font-size: clamp(38px, 3.7vw, 56px); font-weight: 400; }
+/* 1.1 keeps two-line titles tight; the padding brings one line to the designed 72 px. */
+.shop .details h1 { margin: 0; padding-block: 0.093em; line-height: 1.1; text-wrap: balance; }
+.details .price { line-height: 1.286; }
+.details .price small { font-size: 0.464em; }
+.details .summary { margin-top: 12px; opacity: 0.7; }
+.details .buy { display: grid; justify-items: start; gap: 10px; }
+.details .btn { width: 220px; padding: 10px; background: #000; font-weight: 500; letter-spacing: -0.01em; line-height: 17px; }
+.details .description { opacity: 0.7; line-height: 20px; white-space: pre-line; }
+.shop .details dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; }
+.details dl > div { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 10px 0; border-bottom: 1px solid rgb(0 0 0 / 0.2); }
+.shop .details dt { color: inherit; white-space: nowrap; }
+.details dd { max-width: 73%; line-height: 20px; text-align: right; white-space: pre-line; }
+.details .disclosure { margin: 0; border-block: 0; border-bottom: 1px solid rgb(0 0 0 / 0.2); }
+.details .disclosure summary { padding: 10px 0; }
+.details .disclosure summary::after { font-size: inherit; line-height: inherit; }
+.details .disclosure > p { padding-bottom: 16px; white-space: pre-line; }
+
+/* Text pages: centred title over a wide left-aligned column. */
+.breadcrumbs { margin: 0; }
+.breadcrumbs a { text-decoration: none; }
+.shop .text-page { margin-inline: calc(13.2% - var(--gutter)); padding-top: 8px; line-height: 20px; }
+.text-page > * { max-width: 80ch; }
+.text-page h2 { margin: 72px 0 20px; font-size: 20px; font-weight: 500; line-height: 1.3; }
+.text-page h2:first-child { margin-top: 0; }
+.text-page h3 { margin: 36px 0 0; font-size: inherit; font-weight: 700; }
+.text-page p { margin: 0 0 16px; }
+
+@media (max-width: 700px) {
+  .shop .text-page { margin-inline: 0; }
+  .shop .grid, .shop .item { grid-template-columns: minmax(0, 1fr); }
+  .shop .card .meta { padding-inline: var(--gutter); }
+  .shop .details { position: static; max-width: none; gap: 24px; padding: 20px var(--gutter) 40px; }
+  .shop .details h1, .details .price { font-size: 34px; }
+  .shop .details dl { gap: 12px; }
+  .details .btn { width: 100%; padding-block: 15px; }
+  .details .disclosure summary { padding-block: 14px; }
+  .shop main:has(.item) { padding-top: 0; }
+  .shop .site-header .wrap { padding-block: 20px; }
+}

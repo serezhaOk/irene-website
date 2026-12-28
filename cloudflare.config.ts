@@ -17,7 +17,7 @@ export default defineConfig((ctx) => ({
 
       // Public settings
       SITE_URL: bindings.text(
-        ctx.mode === "production" ? "https://example.com" : "http://localhost:4321",
+        ctx.mode === "production" ? "https://irene-shop.serezhaok.workers.dev" : "http://localhost:4321",
       ),
       HOME_COUNTRY: bindings.text("PT"),
       OWNER_EMAIL: bindings.text("owner@example.com"),
