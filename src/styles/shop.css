@@ -1,5 +1,5 @@
 /* Storefront layout. Photos run edge to edge and grow with the window up to
-   1920 px; beyond that the layout is centred on white. */
+   1920 px; beyond that the layout is centred on the page background. */
 /* Editorial New and PP Object Sans (Pangram Pangram) need a web licence, so the
    files are not in the repo: they are used only where installed, everyone else
    gets Instrument Serif and Inter. With a licence, add url() to each src. */
@@ -8,7 +8,9 @@
 @font-face { font-family: "Object Sans Local"; font-weight: 500; src: local("PPObjectSans-Medium"), local("PP Object Sans Medium"); }
 @font-face { font-family: "Object Sans Local"; font-weight: 700; src: local("PPObjectSans-Bold"), local("PP Object Sans Bold"); }
 .shop {
-  --bg: #fff;
+  --bg: #dedce2;
+  --line: #c4c1ca;
+  --muted: #575757;
   --ink: #000;
   --serif: "Editorial New Local", "Instrument Serif", Georgia, serif;
   --gutter: clamp(16px, 2.65vw, 40px);
@@ -16,7 +18,7 @@
   font-size: 14px;
   color: var(--ink);
 }
-html:has(.shop) { background: #fff; }
+html:has(.shop) { background: #dedce2; }
 .shop .wrap { max-width: 1920px; padding-inline: var(--gutter); }
 
 .shop main { padding-block: 32px 64px; }
@@ -70,7 +72,7 @@ html:has(.shop) { background: #fff; }
   margin-inline: calc(-1 * var(--gutter));
 }
 .shop .card { min-width: 0; }
-.shop .card .ph { display: block; aspect-ratio: 4 / 5; background: #d9d9d9; }
+.shop .card .ph { display: block; aspect-ratio: 4 / 5; background: #cfccd4; }
 .shop .card .meta { margin: 0; padding: 12px 16px 0; font-size: 14px; text-decoration: none; }
 .shop .card > .badge { padding: 0 16px; }
 
@@ -86,7 +88,7 @@ html:has(.shop) { background: #fff; }
 }
 .carousel .track::-webkit-scrollbar { display: none; }
 .carousel .slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
-.carousel img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: #d9d9d9; }
+.carousel img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: #cfccd4; }
 .carousel .dots {
   position: absolute;
   bottom: 14px;
